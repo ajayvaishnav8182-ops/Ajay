@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-serif-body: "Lora", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --color-maroon: #6D1B23;
+  --color-maroon-dark: #541218;
+  --color-parchment: #F6EBDA;
+  --color-cream: #FCF8F0;
+  --color-gold: #D4A64A;
+  --color-gold-dark: #A67926;
+  --color-ink: #2D1610;
+  --color-sepia: #6B4D40;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.font-serif-body {
+  font-family: var(--font-serif-body);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.bg-parchment-texture {
+  background-color: #f6ebda;
+  background-image: radial-gradient(rgba(166, 121, 38, 0.06) 1px, transparent 0),
+    radial-gradient(rgba(109, 27, 35, 0.03) 1px, transparent 0);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+}
+
+.gold-cta-gradient {
+  background: linear-gradient(180deg, #f2d58b 0%, #d5a54b 100%);
+}
+
+.gold-cta-gradient:hover {
+  background: linear-gradient(180deg, #f7df9d 0%, #dfb25b 100%);
+}
+
+.font-devanagari {
+  font-family: "Noto Serif Devanagari", "Kohinoor Devanagari", "Lora", serif;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 8mm;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .print-invoice-root,
+  .print-invoice-root * {
+    visibility: visible;
+  }
+
+  .print-invoice-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

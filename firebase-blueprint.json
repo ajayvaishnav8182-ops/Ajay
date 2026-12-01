@@ -1,0 +1,284 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized store administrator record for Akshat Jyoti Operations.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Akshat Jyoti customer profile and synced wishlist.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "photoURL": { "type": "string", "maxLength": 512 },
+        "wishlistIds": { "type": "array", "description": "Up to 50 catalog product IDs." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "wishlistIds", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order synced to Cloud Firestore for multi-device tracking and store fulfillment.",
+      "type": "object",
+      "properties": {
+        "merchantOrderId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[A-Za-z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "customerEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "customerPhone": { "type": "string", "minLength": 10, "maxLength": 15 },
+        "shippingCity": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "shippingState": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "shippingPinCode": { "type": "string", "minLength": 6, "maxLength": 6 },
+        "shippingAddress": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "itemCount": { "type": "integer" },
+        "itemSummary": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "totalAmount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["razorpay", "cashfree", "cod"] },
+        "paymentStatus": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "fulfillmentStage": {
+          "type": "string",
+          "enum": ["ORDER_RECEIVED", "PACKING_JAIPUR", "DISPATCHED", "DELIVERED"]
+        },
+        "courierNote": { "type": "string", "maxLength": 300 },
+        "cfOrderId": { "type": "string", "maxLength": 64 },
+        "razorpayOrderId": { "type": "string", "maxLength": 64 },
+        "razorpayPaymentId": { "type": "string", "maxLength": 64 },
+        "paymentGatewayMethod": { "type": "string", "maxLength": 120 },
+        "refundId": { "type": "string", "maxLength": 64 },
+        "refundStatus": { "type": "string", "maxLength": 40 },
+        "refundedAmount": { "type": "number" },
+        "giftNote": { "type": "string", "maxLength": 240 },
+        "environment": { "type": "string", "enum": ["test", "live", "sandbox", "production"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "merchantOrderId",
+        "orderNumber",
+        "userId",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "shippingCity",
+        "shippingState",
+        "shippingPinCode",
+        "shippingAddress",
+        "itemCount",
+        "itemSummary",
+        "totalAmount",
+        "paymentMethod",
+        "paymentStatus",
+        "fulfillmentStage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedAddress": {
+      "title": "SavedAddress",
+      "description": "User-saved delivery address for 1-click checkout on Akshat Jyoti.",
+      "type": "object",
+      "properties": {
+        "addressId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[A-Za-z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "label": { "type": "string", "enum": ["Home", "Temple / Mandir", "Office", "Family"] },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 15 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "state": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "pinCode": { "type": "string", "minLength": 6, "maxLength": 6 },
+        "isDefault": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "addressId",
+        "userId",
+        "label",
+        "fullName",
+        "email",
+        "phone",
+        "address",
+        "city",
+        "state",
+        "pinCode",
+        "isDefault",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PoojaSubscription": {
+      "title": "PoojaSubscription",
+      "description": "Recurring Monthly Mandir / Pooja essentials refill plan for an authenticated patron.",
+      "type": "object",
+      "properties": {
+        "subscriptionId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[A-Za-z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "planName": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "frequency": { "type": "string", "enum": ["monthly", "biweekly", "bimonthly"] },
+        "preferredDay": { "type": "string", "enum": ["1st", "purnima", "15th"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED", "CANCELLED"] },
+        "itemSummary": { "type": "string", "minLength": 3, "maxLength": 600 },
+        "itemsSpec": { "type": "string", "minLength": 3, "maxLength": 600 },
+        "estimatedTotal": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "subscriptionId",
+        "userId",
+        "planName",
+        "frequency",
+        "preferredDay",
+        "status",
+        "itemSummary",
+        "itemsSpec",
+        "estimatedTotal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentTransaction": {
+      "title": "PaymentTransaction",
+      "description": "Verified Razorpay payment transaction and refund audit record linked to a customer order.",
+      "type": "object",
+      "properties": {
+        "transactionId": { "type": "string", "minLength": 4, "maxLength": 80, "pattern": "^[A-Za-z0-9_\\-]+$" },
+        "merchantOrderId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[A-Za-z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "gateway": { "type": "string", "enum": ["razorpay", "cashfree", "cod"] },
+        "razorpayOrderId": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "razorpayPaymentId": { "type": "string", "maxLength": 64 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 10 },
+        "status": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "method": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "methodDetail": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "signatureVerified": { "type": "boolean" },
+        "captured": { "type": "boolean" },
+        "environment": { "type": "string", "enum": ["test", "live", "sandbox", "production"] },
+        "refundId": { "type": "string", "maxLength": 64 },
+        "refundStatus": { "type": "string", "maxLength": 40 },
+        "refundedAmount": { "type": "number" },
+        "errorDescription": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "transactionId",
+        "merchantOrderId",
+        "orderNumber",
+        "userId",
+        "gateway",
+        "razorpayOrderId",
+        "amount",
+        "currency",
+        "status",
+        "method",
+        "methodDetail",
+        "signatureVerified",
+        "captured",
+        "environment",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Heritage Newsletter subscription tied to an authenticated patron.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "interest": { "type": "string", "enum": ["all", "artisans", "festive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "interest", "createdAt", "updatedAt"]
+    },
+    "LoyaltyEntry": {
+      "title": "LoyaltyEntry",
+      "description": "Immutable Jyoti Punya Points loyalty ledger transaction for an authenticated patron.",
+      "type": "object",
+      "properties": {
+        "entryId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[A-Za-z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": {
+          "type": "string",
+          "enum": ["EARN_WELCOME", "EARN_PANCHANG", "EARN_ORDER", "EARN_REFERRAL", "REDEEM_PROMO"]
+        },
+        "pointsDelta": { "type": "integer" },
+        "description": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "referenceId": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["entryId", "userId", "type", "pointsDelta", "description", "createdAt", "updatedAt"]
+    },
+    "ReferralProfile": {
+      "title": "ReferralProfile",
+      "description": "Non-PII patron referral code registry allowing friends to claim welcome discounts without exposing personal data.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^[A-Za-z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerFirstName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "usesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "ownerUid", "ownerFirstName", "usesCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Server-provisioned store administrators."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profiles and synced wishlist IDs."
+    },
+    "/users/{userId}/addresses/{addressId}": {
+      "schema": { "$ref": "#/entities/SavedAddress" },
+      "description": "Private saved delivery addresses for 1-click checkout."
+    },
+    "/users/{userId}/poojaSubscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/PoojaSubscription" },
+      "description": "Recurring monthly pooja & temple refill plans."
+    },
+    "/users/{userId}/loyaltyLedger/{entryId}": {
+      "schema": { "$ref": "#/entities/LoyaltyEntry" },
+      "description": "Immutable Jyoti Punya Points earn and redemption history."
+    },
+    "/referrals/{referralCode}": {
+      "schema": { "$ref": "#/entities/ReferralProfile" },
+      "description": "Publicly verifiable referral codes (zero PII)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer purchase ledger and Jaipur studio fulfillment updates."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/PaymentTransaction" },
+      "description": "Verified Razorpay payment transactions and refund records."
+    },
+    "/newsletterSubscribers/{subscriberId}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscriber" },
+      "description": "Authenticated Heritage Newsletter subscriptions."
+    }
+  }
+}

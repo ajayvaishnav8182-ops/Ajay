@@ -1,0 +1,684 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isListAdmin() {
+      return isVerified() && request.auth.token.email == 'ajayvaishnav8182@gmail.com';
+    }
+
+    function isAdmin() {
+      return isListAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'wishlistIds', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'wishlistIds', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        isNonEmptyString(data.displayName, 120) &&
+        isNonEmptyString(data.email, 254) &&
+        (!data.keys().hasAny(['photoURL']) || (data.photoURL is string && data.photoURL.size() <= 512)) &&
+        data.wishlistIds is list &&
+        data.wishlistIds.size() <= 50 &&
+        (data.wishlistIds.size() == 0 || (data.wishlistIds[0] is string && data.wishlistIds[0].size() <= 80)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedAddress(data, userId, addressId) {
+      return data.keys().hasAll([
+          'addressId',
+          'userId',
+          'label',
+          'fullName',
+          'email',
+          'phone',
+          'address',
+          'city',
+          'state',
+          'pinCode',
+          'isDefault',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'addressId',
+          'userId',
+          'label',
+          'fullName',
+          'email',
+          'phone',
+          'address',
+          'city',
+          'state',
+          'pinCode',
+          'isDefault',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.addressId) &&
+        data.addressId.size() >= 2 &&
+        data.addressId.size() <= 64 &&
+        data.addressId == addressId &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.label in ['Home', 'Temple / Mandir', 'Office', 'Family'] &&
+        isNonEmptyString(data.fullName, 100) &&
+        isNonEmptyString(data.email, 254) &&
+        isNonEmptyString(data.phone, 15) &&
+        isNonEmptyString(data.address, 300) &&
+        isNonEmptyString(data.city, 80) &&
+        isNonEmptyString(data.state, 80) &&
+        data.pinCode is string &&
+        data.pinCode.size() == 6 &&
+        data.isDefault is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPoojaSubscription(data, userId, subscriptionId) {
+      return data.keys().hasAll([
+          'subscriptionId',
+          'userId',
+          'planName',
+          'frequency',
+          'preferredDay',
+          'status',
+          'itemSummary',
+          'itemsSpec',
+          'estimatedTotal',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'subscriptionId',
+          'userId',
+          'planName',
+          'frequency',
+          'preferredDay',
+          'status',
+          'itemSummary',
+          'itemsSpec',
+          'estimatedTotal',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.subscriptionId) &&
+        data.subscriptionId.size() >= 4 &&
+        data.subscriptionId.size() <= 64 &&
+        data.subscriptionId == subscriptionId &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        isNonEmptyString(data.planName, 120) &&
+        data.frequency in ['monthly', 'biweekly', 'bimonthly'] &&
+        data.preferredDay in ['1st', 'purnima', '15th'] &&
+        data.status in ['ACTIVE', 'PAUSED', 'CANCELLED'] &&
+        isNonEmptyString(data.itemSummary, 600) &&
+        isNonEmptyString(data.itemsSpec, 600) &&
+        (data.estimatedTotal is int || data.estimatedTotal is float) &&
+        data.estimatedTotal > 0 &&
+        data.estimatedTotal <= 1000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLoyaltyEntry(data, userId, entryId) {
+      return data.keys().hasAll([
+          'entryId',
+          'userId',
+          'type',
+          'pointsDelta',
+          'description',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'entryId',
+          'userId',
+          'type',
+          'pointsDelta',
+          'description',
+          'referenceId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.entryId) &&
+        data.entryId.size() >= 4 &&
+        data.entryId.size() <= 64 &&
+        data.entryId == entryId &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.type in ['EARN_WELCOME', 'EARN_PANCHANG', 'EARN_ORDER', 'EARN_REFERRAL', 'REDEEM_PROMO'] &&
+        data.pointsDelta is int &&
+        data.pointsDelta >= -500 &&
+        data.pointsDelta <= 500 &&
+        data.pointsDelta != 0 &&
+        isNonEmptyString(data.description, 200) &&
+        (!data.keys().hasAny(['referenceId']) || (data.referenceId is string && data.referenceId.size() <= 80)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReferralProfile(data, referralCode) {
+      return data.keys().hasAll([
+          'code',
+          'ownerUid',
+          'ownerFirstName',
+          'usesCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'code',
+          'ownerUid',
+          'ownerFirstName',
+          'usesCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.code) &&
+        data.code.size() >= 6 &&
+        data.code.size() <= 32 &&
+        data.code == referralCode &&
+        isValidId(data.ownerUid) &&
+        isNonEmptyString(data.ownerFirstName, 40) &&
+        data.usesCount is int &&
+        data.usesCount >= 0 &&
+        data.usesCount <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'merchantOrderId',
+          'orderNumber',
+          'userId',
+          'customerName',
+          'customerEmail',
+          'customerPhone',
+          'shippingCity',
+          'shippingState',
+          'shippingPinCode',
+          'shippingAddress',
+          'itemCount',
+          'itemSummary',
+          'totalAmount',
+          'paymentMethod',
+          'paymentStatus',
+          'fulfillmentStage',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'merchantOrderId',
+          'orderNumber',
+          'userId',
+          'customerName',
+          'customerEmail',
+          'customerPhone',
+          'shippingCity',
+          'shippingState',
+          'shippingPinCode',
+          'shippingAddress',
+          'itemCount',
+          'itemSummary',
+          'totalAmount',
+          'paymentMethod',
+          'paymentStatus',
+          'fulfillmentStage',
+          'courierNote',
+          'cfOrderId',
+          'razorpayOrderId',
+          'razorpayPaymentId',
+          'paymentGatewayMethod',
+          'refundId',
+          'refundStatus',
+          'refundedAmount',
+          'giftNote',
+          'environment',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.merchantOrderId) &&
+        data.merchantOrderId.size() >= 4 &&
+        data.merchantOrderId.size() <= 64 &&
+        isNonEmptyString(data.orderNumber, 24) &&
+        isValidId(data.userId) &&
+        isNonEmptyString(data.customerName, 100) &&
+        isNonEmptyString(data.customerEmail, 254) &&
+        isNonEmptyString(data.customerPhone, 15) &&
+        isNonEmptyString(data.shippingCity, 80) &&
+        isNonEmptyString(data.shippingState, 80) &&
+        data.shippingPinCode is string &&
+        data.shippingPinCode.size() == 6 &&
+        isNonEmptyString(data.shippingAddress, 300) &&
+        data.itemCount is int &&
+        data.itemCount >= 1 &&
+        data.itemCount <= 50 &&
+        isNonEmptyString(data.itemSummary, 600) &&
+        (data.totalAmount is int || data.totalAmount is float) &&
+        data.totalAmount > 0 &&
+        data.totalAmount <= 1000000 &&
+        data.paymentMethod in ['razorpay', 'cashfree', 'cod'] &&
+        isNonEmptyString(data.paymentStatus, 40) &&
+        data.fulfillmentStage in ['ORDER_RECEIVED', 'PACKING_JAIPUR', 'DISPATCHED', 'DELIVERED'] &&
+        (!data.keys().hasAny(['courierNote']) || (data.courierNote is string && data.courierNote.size() <= 300)) &&
+        (!data.keys().hasAny(['cfOrderId']) || (data.cfOrderId is string && data.cfOrderId.size() <= 64)) &&
+        (!data.keys().hasAny(['razorpayOrderId']) || (data.razorpayOrderId is string && data.razorpayOrderId.size() <= 64)) &&
+        (!data.keys().hasAny(['razorpayPaymentId']) || (data.razorpayPaymentId is string && data.razorpayPaymentId.size() <= 64)) &&
+        (!data.keys().hasAny(['paymentGatewayMethod']) || (data.paymentGatewayMethod is string && data.paymentGatewayMethod.size() <= 120)) &&
+        (!data.keys().hasAny(['refundId']) || (data.refundId is string && data.refundId.size() <= 64)) &&
+        (!data.keys().hasAny(['refundStatus']) || (data.refundStatus is string && data.refundStatus.size() <= 40)) &&
+        (!data.keys().hasAny(['refundedAmount']) || ((data.refundedAmount is int || data.refundedAmount is float) && data.refundedAmount >= 0 && data.refundedAmount <= 1000000)) &&
+        (!data.keys().hasAny(['giftNote']) || (data.giftNote is string && data.giftNote.size() <= 240)) &&
+        (!data.keys().hasAny(['environment']) || data.environment in ['test', 'live', 'sandbox', 'production']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'transactionId',
+          'merchantOrderId',
+          'orderNumber',
+          'userId',
+          'gateway',
+          'razorpayOrderId',
+          'amount',
+          'currency',
+          'status',
+          'method',
+          'methodDetail',
+          'signatureVerified',
+          'captured',
+          'environment',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'transactionId',
+          'merchantOrderId',
+          'orderNumber',
+          'userId',
+          'gateway',
+          'razorpayOrderId',
+          'razorpayPaymentId',
+          'amount',
+          'currency',
+          'status',
+          'method',
+          'methodDetail',
+          'signatureVerified',
+          'captured',
+          'environment',
+          'refundId',
+          'refundStatus',
+          'refundedAmount',
+          'errorDescription',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.transactionId) &&
+        data.transactionId.size() >= 4 &&
+        data.transactionId.size() <= 80 &&
+        isValidId(data.merchantOrderId) &&
+        data.merchantOrderId.size() >= 4 &&
+        data.merchantOrderId.size() <= 64 &&
+        isNonEmptyString(data.orderNumber, 24) &&
+        isValidId(data.userId) &&
+        data.gateway in ['razorpay', 'cashfree', 'cod'] &&
+        isNonEmptyString(data.razorpayOrderId, 64) &&
+        (!data.keys().hasAny(['razorpayPaymentId']) || (data.razorpayPaymentId is string && data.razorpayPaymentId.size() <= 64)) &&
+        (data.amount is int || data.amount is float) &&
+        data.amount > 0 &&
+        data.amount <= 1000000 &&
+        isNonEmptyString(data.currency, 10) &&
+        isNonEmptyString(data.status, 40) &&
+        isNonEmptyString(data.method, 40) &&
+        isNonEmptyString(data.methodDetail, 120) &&
+        data.signatureVerified is bool &&
+        data.captured is bool &&
+        data.environment in ['test', 'live', 'sandbox', 'production'] &&
+        (!data.keys().hasAny(['refundId']) || (data.refundId is string && data.refundId.size() <= 64)) &&
+        (!data.keys().hasAny(['refundStatus']) || (data.refundStatus is string && data.refundStatus.size() <= 40)) &&
+        (!data.keys().hasAny(['refundedAmount']) || ((data.refundedAmount is int || data.refundedAmount is float) && data.refundedAmount >= 0 && data.refundedAmount <= 1000000)) &&
+        (!data.keys().hasAny(['errorDescription']) || (data.errorDescription is string && data.errorDescription.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNewsletterSubscriber(data) {
+      return data.keys().hasAll(['userId', 'email', 'interest', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'email', 'interest', 'createdAt', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        isNonEmptyString(data.email, 254) &&
+        data.interest in ['all', 'artisans', 'festive'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Admins Registry (Server-only writes) ---
+    match /admins/{adminUid} {
+      allow get: if isVerified() && isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isListAdmin();
+      allow write: if false;
+    }
+
+    // --- Private Customer Profiles & Synced Wishlist ---
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isListAdmin();
+      allow create: if isVerified() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'photoURL',
+          'wishlistIds',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+
+      // --- Multiple Saved Delivery Addresses (1-Click Checkout, Master Gate Protected) ---
+      match /addresses/{addressId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(addressId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerified() && isValidId(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(addressId) &&
+          isValidSavedAddress(incoming(), userId, addressId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(addressId) &&
+          isValidSavedAddress(incoming(), userId, addressId) &&
+          incoming().addressId == existing().addressId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'label',
+            'fullName',
+            'email',
+            'phone',
+            'address',
+            'city',
+            'state',
+            'pinCode',
+            'isDefault',
+            'updatedAt'
+          ]) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(addressId);
+      }
+
+      // --- Recurring Monthly Pooja Subscriptions (Master Gate Protected) ---
+      match /poojaSubscriptions/{subscriptionId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(subscriptionId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerified() && isValidId(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(subscriptionId) &&
+          isValidPoojaSubscription(incoming(), userId, subscriptionId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(subscriptionId) &&
+          isValidPoojaSubscription(incoming(), userId, subscriptionId) &&
+          incoming().subscriptionId == existing().subscriptionId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'frequency',
+            'preferredDay',
+            'status',
+            'updatedAt'
+          ]) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(subscriptionId);
+      }
+
+      // --- Immutable Jyoti Punya Points Loyalty Ledger (Master Gate Protected) ---
+      match /loyaltyLedger/{entryId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerified() && isValidId(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(entryId) &&
+          isValidLoyaltyEntry(incoming(), userId, entryId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // --- Non-PII Referral Code Registry ---
+    match /referrals/{referralCode} {
+      allow get: if isVerified() && isValidId(referralCode);
+      allow list: if isVerified() && (existing().ownerUid == request.auth.uid || isListAdmin());
+      allow create: if isVerified() &&
+        isValidId(referralCode) &&
+        isValidReferralProfile(incoming(), referralCode) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().usesCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(referralCode) &&
+        isValidReferralProfile(incoming(), referralCode) &&
+        incoming().code == existing().code &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerFirstName', 'updatedAt'])) ||
+          (incoming().usesCount == existing().usesCount + 1 && incoming().diff(existing()).affectedKeys().hasOnly(['usesCount', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // --- Orders Ledger & Store Fulfillment ---
+    match /orders/{orderId} {
+      allow get: if isVerified() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().userId == request.auth.uid || isListAdmin());
+      allow create: if isVerified() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().merchantOrderId == orderId &&
+        incoming().fulfillmentStage == 'ORDER_RECEIVED' &&
+        !incoming().keys().hasAny(['refundId', 'refundStatus', 'refundedAmount']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().merchantOrderId == existing().merchantOrderId &&
+        incoming().orderNumber == existing().orderNumber &&
+        incoming().totalAmount == existing().totalAmount &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Store Admin can advance fulfillment stages, update gateway status, and record refunds
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'paymentStatus',
+              'paymentMethod',
+              'fulfillmentStage',
+              'courierNote',
+              'cfOrderId',
+              'razorpayOrderId',
+              'razorpayPaymentId',
+              'paymentGatewayMethod',
+              'refundId',
+              'refundStatus',
+              'refundedAmount',
+              'environment',
+              'updatedAt'
+            ])
+          ) ||
+          // Tier 2: Order owner can attach verified gateway payment completion before delivery
+          (
+            existing().userId == request.auth.uid &&
+            !(existing().paymentStatus in ['PAID', 'CAPTURED', 'REFUNDED', 'PARTIALLY_REFUNDED']) &&
+            existing().fulfillmentStage != 'DELIVERED' &&
+            incoming().fulfillmentStage == existing().fulfillmentStage &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'paymentStatus',
+              'paymentMethod',
+              'cfOrderId',
+              'razorpayOrderId',
+              'razorpayPaymentId',
+              'paymentGatewayMethod',
+              'environment',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // --- Payment Transactions Ledger (Razorpay Audit & Refund Tracking) ---
+    match /transactions/{transactionId} {
+      allow get: if isVerified() && isValidId(transactionId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().userId == request.auth.uid || isListAdmin());
+      allow create: if isVerified() &&
+        isValidId(transactionId) &&
+        isValidTransaction(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().transactionId == transactionId &&
+        !incoming().keys().hasAny(['refundId', 'refundStatus', 'refundedAmount']) &&
+        exists(/databases/$(database)/documents/orders/$(incoming().merchantOrderId)) &&
+        get(/databases/$(database)/documents/orders/$(incoming().merchantOrderId)).data.userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(transactionId) &&
+        isValidTransaction(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().transactionId == existing().transactionId &&
+        incoming().merchantOrderId == existing().merchantOrderId &&
+        incoming().orderNumber == existing().orderNumber &&
+        incoming().amount == existing().amount &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Store Admin can record refund outcomes and payment adjustments
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'captured',
+              'refundId',
+              'refundStatus',
+              'refundedAmount',
+              'errorDescription',
+              'updatedAt'
+            ])
+          ) ||
+          // Tier 2: Transaction owner can transition non-captured pending payment to captured/failed
+          (
+            existing().userId == request.auth.uid &&
+            existing().captured == false &&
+            !(existing().status in ['CAPTURED', 'PAID', 'REFUNDED', 'PARTIALLY_REFUNDED']) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'razorpayPaymentId',
+              'method',
+              'methodDetail',
+              'signatureVerified',
+              'captured',
+              'errorDescription',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // --- Authenticated Heritage Newsletter Subscriptions ---
+    match /newsletterSubscribers/{subscriberId} {
+      allow get: if isVerified() && isValidId(subscriberId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().userId == request.auth.uid || isListAdmin());
+      allow create: if isVerified() &&
+        isOwner(subscriberId) &&
+        isValidId(subscriberId) &&
+        isValidNewsletterSubscriber(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isOwner(subscriberId) &&
+        isValidId(subscriberId) &&
+        isValidNewsletterSubscriber(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'email',
+          'interest',
+          'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(subscriberId) && (isOwner(subscriberId) || isAdmin());
+    }
+  }
+}

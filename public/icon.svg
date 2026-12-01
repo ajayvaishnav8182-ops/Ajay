@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Akshat Jyoti Heritage Emblem">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6D1B23" />
+      <stop offset="100%" stop-color="#4A0F15" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F6DE9C" />
+      <stop offset="50%" stop-color="#D4A64A" />
+      <stop offset="100%" stop-color="#A67926" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)" />
+  <rect x="28" y="28" width="456" height="456" rx="74" fill="none" stroke="url(#gold)" stroke-width="8" stroke-opacity="0.7" />
+  <!-- Jharokha Scalloped Arch -->
+  <path d="M128 386 L128 228 Q128 178 168 158 Q194 114 256 96 Q318 114 344 158 Q384 178 384 228 L384 386 Z" fill="#5C141B" stroke="url(#gold)" stroke-width="10" />
+  <!-- Sacred Diya & Lotus Flame -->
+  <path d="M256 142 C276 172 288 196 276 220 C268 234 244 234 236 220 C224 196 236 172 256 142 Z" fill="#F8E2A0" />
+  <path d="M174 268 Q256 304 338 268 L314 316 Q256 334 198 316 Z" fill="url(#gold)" />
+  <ellipse cx="256" cy="268" rx="82" ry="16" fill="#E8C070" />
+  <!-- Base Pedestal & Monogram AJ -->
+  <rect x="208" y="328" width="96" height="14" rx="7" fill="url(#gold)" />
+  <text x="256" y="372" text-anchor="middle" font-family="Georgia, serif" font-size="34" font-weight="700" letter-spacing="4" fill="#F6DE9C">AJ</text>
+</svg>
